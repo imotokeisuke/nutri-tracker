@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriTracker - 食事・栄養管理</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK (Compat Version) -->
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-database-compat.js"></script>
+</head>
+<body>
+    <div class="background-icons">
+        <div class="food-icon" style="left: 10%; animation-duration: 25s; animation-delay: 0s;">🍎</div>
+        <div class="food-icon" style="left: 30%; animation-duration: 30s; animation-delay: -5s;">🥦</div>
+        <div class="food-icon" style="left: 50%; animation-duration: 22s; animation-delay: -10s;">🥩</div>
+        <div class="food-icon" style="left: 70%; animation-duration: 28s; animation-delay: -2s;">🍚</div>
+        <div class="food-icon" style="left: 85%; animation-duration: 26s; animation-delay: -15s;">🍞</div>
+        <div class="food-icon" style="left: 20%; animation-duration: 32s; animation-delay: -8s;">🍅</div>
+        <div class="food-icon" style="left: 60%; animation-duration: 24s; animation-delay: -12s;">🍳</div>
+        <div class="food-icon" style="left: 40%; animation-duration: 29s; animation-delay: -18s;">🥑</div>
+        <div class="food-icon" style="left: 80%; animation-duration: 27s; animation-delay: -7s;">🥪</div>
+        <div class="food-icon" style="left: 5%; animation-duration: 35s; animation-delay: -20s;">🥗</div>
+    </div>
+
+    <div class="app-container">
+        <header>
+            <div class="logo">
+                <i class="fa-solid fa-leaf"></i>
+                <h1>NutriTracker</h1>
+            </div>
+            <button id="btn-settings" class="btn-icon" title="設定"><i class="fa-solid fa-gear"></i></button>
+        </header>
+        
+        <div id="connection-status" class="status-badge disconnected"><i class="fa-solid fa-wifi"></i> 接続されていません</div>
+
+        <nav class="tab-nav">
+            <button class="nav-item active" data-view="view-dashboard">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>ダッシュボード</span>
+            </button>
+            <button class="nav-item" data-view="view-weekly">
+                <i class="fa-solid fa-calendar-week"></i>
+                <span>1週間</span>
+            </button>
+            <button class="nav-item" data-view="view-library">
+                <i class="fa-solid fa-book-open"></i>
+                <span>料理図鑑</span>
+            </button>
+            <button class="nav-item" data-view="view-add-meal">
+                <i class="fa-solid fa-utensils"></i>
+                <span>料理登録</span>
+            </button>
+        </nav>
+
+        <main>
+            <!-- Dashboard View -->
+            <section id="view-dashboard" class="app-view active">
+                <div class="dashboard-header glass-panel">
+                    <button id="btn-prev-day" class="btn-icon"><i class="fa-solid fa-chevron-left"></i></button>
+                    <input type="date" id="dashboard-date" class="date-input">
+                    <button id="btn-next-day" class="btn-icon"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+
+                <div class="glass-panel section-card">
+                    <h2>今日の栄養バランス <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-muted);">(項目タップで効果を確認)</span></h2>
+                    
+                    <h3 class="category-title">エネルギー・三大栄養素</h3>
+                    <div id="progress-macros" class="progress-container"></div>
+                    
+                    <h3 class="category-title">ビタミン類</h3>
+                    <div id="progress-vitamins" class="progress-container"></div>
+                    
+                    <h3 class="category-title">ミネラル・食物繊維</h3>
+                    <div id="progress-minerals" class="progress-container"></div>
+                </div>
+
+                <div class="glass-panel section-card">
+                    <h2>今日食べた料理</h2>
+                    <div id="todays-meals-list" class="meals-list">
+                        <!-- Today's meals will be injected here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Weekly View -->
+            <section id="view-weekly" class="app-view hidden">
+                <div class="dashboard-header glass-panel">
+                    <button id="btn-prev-week" class="btn-icon"><i class="fa-solid fa-chevron-left"></i></button>
+                    <div id="weekly-date-range" style="font-weight: 700; text-align: center;">YYYY/MM/DD - YYYY/MM/DD</div>
+                    <button id="btn-next-week" class="btn-icon"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+
+                <div class="glass-panel section-card">
+                    <h2>1週間のトータル栄養バランス <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-muted);">(7日間の目標と比較)</span></h2>
+                    
+                    <h3 class="category-title">エネルギー・三大栄養素</h3>
+                    <div id="weekly-progress-macros" class="progress-container"></div>
+                    
+                    <h3 class="category-title">ビタミン類</h3>
+                    <div id="weekly-progress-vitamins" class="progress-container"></div>
+                    
+                    <h3 class="category-title">ミネラル・食物繊維</h3>
+                    <div id="weekly-progress-minerals" class="progress-container"></div>
+                </div>
+            </section>
+
+            <!-- Library View -->
+            <section id="view-library" class="app-view hidden">
+                <div class="glass-panel section-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h2>登録済みの料理</h2>
+                        <input type="text" id="library-search" class="inline-search" placeholder="料理名で検索...">
+                    </div>
+                    <div id="library-list" class="meals-grid">
+                        <!-- Library items will be injected here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Add Meal View -->
+            <section id="view-add-meal" class="app-view hidden">
+                <div class="glass-panel section-card">
+                    <h2>新しい料理を登録</h2>
+                    <p class="help-text">入力した内容からAIが自動で全栄養素を計算します。</p>
+                    
+                    <form id="add-meal-form" class="standard-form">
+                        <div class="form-group">
+                            <label for="meal-name">料理名 <span class="required">*</span></label>
+                            <input type="text" id="meal-name" placeholder="例：ほうれん草の胡麻和え" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="meal-ingredients">使った食材 <span class="required">*</span></label>
+                            <textarea id="meal-ingredients" placeholder="例：ほうれん草1束、すりごま大さじ2、醤油大さじ1..." rows="3" required></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="meal-quantity">量 <span class="required">*</span></label>
+                            <input type="text" id="meal-quantity" placeholder="例：1人前、小鉢1杯" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="meal-photo">写真（任意）</label>
+                            <input type="file" id="meal-photo" accept="image/*" style="padding: 0.4rem;">
+                            <p class="help-text">アップロードした写真は自動でリサイズされて保存されます。</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="meal-recipe">作り方・メモ（任意）</label>
+                            <textarea id="meal-recipe" placeholder="ゆでて和えるだけ。" rows="2"></textarea>
+                        </div>
+                        <button type="submit" class="btn-primary w-100">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> AIで栄養素を解析して登録
+                        </button>
+                    </form>
+
+                    <div id="ai-loading" class="loading-state hidden">
+                        <div class="spinner"></div>
+                        <p>AIが全栄養素を詳細に計算しています...</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Settings Modal -->
+        <div id="settings-modal" class="modal hidden">
+            <div class="modal-content glass-panel" style="max-height: 90vh; overflow-y: auto;">
+                <div class="modal-header" style="position: sticky; top: 0; background: var(--glass-bg); z-index: 10; padding-bottom: 10px;">
+                    <h2>⚙️ 設定</h2>
+                    <button id="btn-close-settings" class="btn-icon"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="form-group">
+                    <label for="firebase-url">Firebase Database URL</label>
+                    <input type="url" id="firebase-url" placeholder="https://your-project.firebaseio.com">
+                </div>
+                <div class="form-group">
+                    <label for="api-key-input">Gemini API Key</label>
+                    <input type="password" id="api-key-input" placeholder="AI StudioのAPIキー">
+                </div>
+                
+                <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid var(--glass-border);">
+                <h3>1日の目標栄養素</h3>
+                
+                <div id="settings-goals-container">
+                    <!-- Goals will be generated by JS to keep HTML clean -->
+                </div>
+
+                <button id="btn-save-settings" class="btn-primary w-100" style="margin-top: 1.5rem;">保存して適用</button>
+            </div>
+        </div>
+        
+        <!-- Nutrient Info Modal -->
+        <div id="nutrient-info-modal" class="modal hidden">
+            <div class="modal-content glass-panel">
+                <div class="modal-header">
+                    <h2 id="nutrient-info-title" style="color: var(--primary);">栄養素名</h2>
+                    <button id="btn-close-nutrient-info" class="btn-icon"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="meal-detail-body">
+                    <p id="nutrient-info-desc" style="font-size: 1.05rem; line-height: 1.6; margin-bottom: 1rem;"></p>
+                    <div style="background: #e0f2fe; padding: 1rem; border-radius: 12px;">
+                        <h4 style="color: #0369a1; margin-bottom: 0.5rem;"><i class="fa-solid fa-bolt"></i> 期待できる効果</h4>
+                        <ul id="nutrient-info-effects" style="margin-left: 1.5rem; color: #0c4a6e;"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Meal Details Modal -->
+        <div id="meal-detail-modal" class="modal hidden">
+            <div class="modal-content glass-panel" style="max-width: 500px; max-height: 90vh; overflow-y: auto;">
+                <div class="modal-header">
+                    <h2 id="detail-name">料理名</h2>
+                    <button id="btn-close-detail" class="btn-icon"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="meal-detail-body">
+                    <img id="detail-photo" src="" alt="料理写真" style="width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; margin-bottom: 1rem; display: none;">
+                    
+                    <!-- View Mode -->
+                    <div id="detail-view-mode">
+                        <div class="detail-macros" id="detail-macros-container"></div>
+                        <h4>食材と量</h4>
+                        <p id="detail-ingredients" class="detail-text"></p>
+                        <h4>作り方</h4>
+                        <p id="detail-recipe" class="detail-text"></p>
+                        <h4>🤖 AIによる算出の根拠</h4>
+                        <p id="detail-reasoning" class="detail-text" style="background: #f0fdf4; border-left: 4px solid var(--primary);"></p>
+                        <h4>🔗 参考URL</h4>
+                        <ul id="detail-references" class="detail-text" style="background: #f8fafc; padding-left: 1.5rem;"></ul>
+                    </div>
+
+                    <!-- Edit Mode -->
+                    <div id="detail-edit-mode" class="hidden">
+                        <div class="form-group">
+                            <label>料理名</label>
+                            <input type="text" id="edit-name">
+                        </div>
+                        <div class="form-group">
+                            <label>食材と量</label>
+                            <textarea id="edit-ingredients" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>作り方</label>
+                            <textarea id="edit-recipe" rows="2"></textarea>
+                        </div>
+                        <h4>栄養素の編集</h4>
+                        <div id="edit-macros-container" style="background: #f8fafc; padding: 1rem; border-radius: 8px; margin-bottom: 1rem;">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-action-buttons" style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                    <button id="btn-delete-meal" class="btn-primary" style="flex: 1; background: var(--danger);"><i class="fa-solid fa-trash"></i></button>
+                    <button id="btn-edit-meal" class="btn-primary" style="flex: 1; background: var(--secondary);"><i class="fa-solid fa-pen"></i></button>
+                    <button id="btn-add-todays-meal" class="btn-primary" style="flex: 3;">今日の日付に追加</button>
+                </div>
+                <div id="detail-edit-buttons" class="hidden" style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                    <button id="btn-cancel-edit" class="btn-primary" style="flex: 1; background: var(--text-muted);">キャンセル</button>
+                    <button id="btn-save-edit" class="btn-primary" style="flex: 2; background: var(--primary);">保存する</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
